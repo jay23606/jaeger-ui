@@ -36,6 +36,21 @@ describe('calculateTraceDagEV', () => {
     assertData(nodes, 'service1', 'op6', 1, 0, 10, 1, 1);
     assertData(nodes, 'service1', 'op7', 2, 0, 17, 1.7, 17);
   });
+
+  it('calculates self-time from the trace being viewed, not from a previously viewed trace', () => {
+    // Viewing one trace must not change the self-time of a later trace.
+    calculateTraceDagEV(loadTestTrace());
+
+    // The same trace, with the children of service1/op1 removed.
+    const laterTrace = loadTestTrace();
+    const op1 = laterTrace.spans.find(s => s.name === 'op1' && s.resource.serviceName === 'service1');
+    laterTrace.spans = laterTrace.spans.filter(s => s.parentSpanID !== op1.spanID);
+
+    const { vertices: nodes } = calculateTraceDagEV(laterTrace);
+    // op1 has no children left, so its self-time equals its total time.
+    const op1Data = nodes.find(({ data: n }) => n.service === 'service1' && n.operation === 'op1').data;
+    expect(op1Data.selfTime).toBe(390 * 1000);
+  });
 });
 
 describe('mapNonBlocking', () => {
